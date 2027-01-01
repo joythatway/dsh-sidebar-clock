@@ -11,6 +11,9 @@ import { join } from 'node:path'
 import {
   createLedger, importLegacyLedger, observeBalance, todaySummary,
 } from './ledger.js'
+import {
+  parseAccountBalance, parseApiKeyBalance, primaryBalance,
+} from './balance.js'
 
 // Locally, when both plugins are installed from this workspace, the schedule
 // is read from the same module used by "谷价时发送". A standalone checkout or
@@ -48,20 +51,6 @@ function shortError(error) {
 
 function hashScope(value) {
   return createHash('sha256').update(String(value)).digest('hex').slice(0, 24)
-}
-
-function num(value) {
-  const n = Number(value)
-  return Number.isFinite(n) ? n : null
-}
-
-function pickBalanceInfo(infos) {
-  if (!Array.isArray(infos) || infos.length === 0) return null
-  const amount = (x) => num(x && x.total_balance) ?? -Infinity
-  return infos.find((x) => x && x.currency === 'CNY' && amount(x) > 0)
-    || infos.find((x) => amount(x) > 0)
-    || infos.find((x) => x && x.currency === 'CNY')
-    || infos[0]
 }
 
 async function withTimeout(promise, ms, message) {
@@ -111,13 +100,14 @@ async function fetchApiKeyBalance(token) {
       }
       let data
       try { data = await res.json() } catch { throw new Error('余额接口返回不是合法 JSON') }
-      const info = pickBalanceInfo(data && data.balance_infos)
-      const total = num(info && info.total_balance)
-      if (total === null) throw new Error('余额接口返回结构异常')
+      const parsed = parseApiKeyBalance(data)
+      if (!parsed.ok) throw new Error(parsed.error)
       return {
         ok: true,
-        amount: total,
-        currency: String(info.currency || 'CNY').toUpperCase(),
+        total: parsed.total,
+        recharge: parsed.recharge,
+        bonus: parsed.bonus,
+        currency: parsed.currency,
         scope: hashScope(token),
         source: 'api-key',
       }
@@ -155,33 +145,15 @@ async function fetchAccountBalance(ctx) {
     return { ok: false, error: '账号余额请求失败：' + shortError(error) }
   }
 
-  if (!result) return { ok: false, error: '未登录 DeepSeek 账号（没有账号凭据）' }
-  if (result.status !== 'ready') {
-    return { ok: false, error: '账号余额接口未就绪（' + String(result.status || 'unknown') + '）' }
-  }
-
-  const normalRaw = Array.isArray(result.value) ? result.value : []
-  const bonusRaw = Array.isArray(result.bonusWallets) ? result.bonusWallets : []
-  const normal = normalRaw.filter((wallet) => wallet && num(wallet.balance) !== null)
-  const bonus = bonusRaw.filter((wallet) => wallet && num(wallet.balance) !== null)
-  const all = normal.concat(bonus)
-  if (all.length === 0) return { ok: false, error: '账号没有可用的余额钱包' }
-
-  const currencyOf = (wallet) => String((wallet && wallet.currency) || 'CNY').toUpperCase()
-  const nonzero = all.filter((wallet) => Number(wallet.balance) > 0)
-  const picked = nonzero.find((wallet) => currencyOf(wallet) === 'CNY')
-    || nonzero[0]
-    || all.find((wallet) => currencyOf(wallet) === 'CNY')
-    || all[0]
-  const currency = currencyOf(picked)
-  const sum = (wallets) => wallets
-    .filter((wallet) => currencyOf(wallet) === currency)
-    .reduce((total, wallet) => total + Number(wallet.balance), 0)
+  const parsed = parseAccountBalance(result)
+  if (!parsed.ok) return parsed
 
   return {
     ok: true,
-    amount: Number((sum(normal) + sum(bonus)).toFixed(6)),
-    currency,
+    total: parsed.total,
+    recharge: parsed.recharge,
+    bonus: parsed.bonus,
+    currency: parsed.currency,
     scope: hashScope('dsh-account:' + (accountId === null ? 'default' : String(accountId))),
     source: 'dsh-account',
   }
@@ -281,15 +253,21 @@ export function apply(ctx) {
       try {
         const current = await loadLedger()
         const at = Date.now()
+        const primary = primaryBalance(result)
         observeBalance(current, {
           at,
-          balance: result.amount,
+          // Usage is observed from total balance, including both wallets.
+          balance: result.total,
           currency: result.currency,
           scope: result.scope,
         })
         await writeLedger(current)
         lastSuccess = {
-          amount: result.amount,
+          amount: primary.amount,
+          basis: primary.basis,
+          total: result.total,
+          recharge: result.recharge,
+          bonus: result.bonus,
           currency: result.currency,
           source: result.source,
           at,
@@ -323,6 +301,10 @@ export function apply(ctx) {
       },
       balance: {
         amount: lastSuccess ? lastSuccess.amount : null,
+        basis: lastSuccess ? lastSuccess.basis : null,
+        total: lastSuccess ? lastSuccess.total : null,
+        recharge: lastSuccess ? lastSuccess.recharge : null,
+        bonus: lastSuccess ? lastSuccess.bonus : null,
         currency: lastSuccess ? lastSuccess.currency : 'CNY',
         source: lastSuccess ? lastSuccess.source : null,
         updatedAt: lastSuccess ? new Date(lastSuccess.at).toISOString() : null,

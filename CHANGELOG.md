@@ -3,6 +3,20 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2027-01-01
+
+### Fixed
+
+- Show the full balance precision instead of rounding to two decimals. The
+  observed value `9.71504016` was previously rounded to `9.72`, while DSH's
+  two-decimal settings card showed `9.71`; both hid part of the balance.
+- Keep DeepSeek's top-up balance, granted (bonus) balance, and total separate.
+  The main clock value now uses the top-up balance, matching DSH's 充值余额;
+  the tooltip lists all three components.
+- Observe daily usage from the total wallet balance while applying the low
+  balance warning and display to the top-up balance.
+- Add a wallet-balance parser and tests for API-key and DSH-account sources.
+
 ## [1.1.0] - 2027-01-01
 
 ### Added

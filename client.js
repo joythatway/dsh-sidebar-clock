@@ -87,11 +87,38 @@ window.__ModuleLoader__.load({
       return code === 'CNY' ? '¥' : code + ' '
     }
 
+    function exactMoney(value) {
+      const amount = Number(value)
+      if (!Number.isFinite(amount)) return null
+      let text = amount.toFixed(8).replace(/0+$/, '').replace(/\.$/, '')
+      const dot = text.indexOf('.')
+      if (dot < 0) text += '.00'
+      else if (text.length - dot - 1 < 2) text += '0'.repeat(2 - (text.length - dot - 1))
+      return text
+    }
+
     function balanceText(balance) {
       if (!balance || balance.amount === null || balance.amount === undefined) return '—'
-      const amount = Number(balance.amount)
-      if (!Number.isFinite(amount)) return '—'
-      return moneyPrefix(balance.currency) + amount.toFixed(2)
+      const amount = exactMoney(balance.amount)
+      return amount === null ? '—' : moneyPrefix(balance.currency) + amount
+    }
+
+    function walletPart(name, value, currency) {
+      const amount = exactMoney(value)
+      return amount === null ? null : name + ' ' + moneyPrefix(currency) + amount
+    }
+
+    function balanceBreakdown(balance) {
+      if (!balance) return ''
+      return [
+        walletPart('充值余额', balance.recharge, balance.currency),
+        walletPart('赠金', balance.bonus, balance.currency),
+        walletPart('合计', balance.total, balance.currency),
+      ].filter(Boolean).join('；')
+    }
+
+    function balanceName(balance) {
+      return balance && balance.basis === 'recharge' ? '充值余额' : '余额'
     }
 
     function usedAmount(summary) {
@@ -159,8 +186,9 @@ window.__ModuleLoader__.load({
       try { window.localStorage.setItem(LOW_ALERT_KEY, 'low') } catch {}
       try {
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          new Notification('DeepSeek 余额低于 ' + moneyPrefix(snapshot.balance.currency) + snapshot.threshold, {
-            body: '当前余额 ' + balanceText(snapshot.balance) + '，请及时充值。',
+          const name = balanceName(snapshot.balance)
+          new Notification('DeepSeek ' + name + '低于 ' + moneyPrefix(snapshot.balance.currency) + snapshot.threshold, {
+            body: '当前' + name + ' ' + balanceText(snapshot.balance) + '，请及时充值。',
             tag: 'sidebar-clock-low-balance',
           })
         }
@@ -420,14 +448,22 @@ window.__ModuleLoader__.load({
       const peakLabel = schedule && schedule.isPeak === true ? t('peak.label', '峰价') : t('offpeak.label', '谷价')
       const hasSchedule = Boolean(schedule && typeof schedule.isPeak === 'boolean')
       const balanceLabel = balanceText(balance)
+      const lowName = balanceName(balance)
       const usageLabel = usage ? usageText(usage) : '—'
       const baseTime = hh + ':' + mm
       const aria = t('clock.aria', '当前时间') + ' ' + baseTime
 
       const titleLines = [
         formatDate(now) + ' ' + hh + ':' + mm + ':' + ss,
-        'DeepSeek 余额：' + (balance && balance.amount !== null ? balanceLabel : t('balance.unavailable', '余额不可用')),
+        'DeepSeek ' + lowName + '：' + (balance && balance.amount !== null ? balanceLabel : t('balance.unavailable', '余额不可用')),
       ]
+      if (balance && balance.basis) {
+        titleLines.push('余额口径：' + (balance.basis === 'recharge'
+          ? '充值余额（与 DSH 设置一致）'
+          : '总余额（接口未提供充值/赠金拆分）'))
+        const breakdown = balanceBreakdown(balance)
+        if (breakdown) titleLines.push(breakdown)
+      }
       if (balance && balance.updatedAt) {
         titleLines.push('余额来源：' + sourceLabel(balance.source) + '，更新于 ' + shortLocalTime(balance.updatedAt) + (stale ? '（已过期）' : ''))
       }
@@ -445,7 +481,7 @@ window.__ModuleLoader__.load({
           ? '；下一个' + schedule.nextLabel + '：' + clockTime(schedule.nextChangeAt)
           : ''))
       }
-      if (low) titleLines.push('⚠ 余额低于 ' + moneyPrefix(balance && balance.currency) + threshold)
+      if (low) titleLines.push('⚠ ' + lowName + '低于 ' + moneyPrefix(balance && balance.currency) + threshold)
       if (error) titleLines.push('最近一次错误：' + error)
       titleLines.push('点击手动刷新余额')
 
@@ -466,7 +502,7 @@ window.__ModuleLoader__.load({
       const details = h(
         'div',
         { className: 'dsh-clock-details' },
-        h('span', { className: 'dsh-clock-balance' }, (low ? '⚠ ' : '') + '余额 ' + (snapshot ? balanceLabel : '…') + (stale ? '*' : '')),
+        h('span', { className: 'dsh-clock-balance' }, (low ? '⚠ ' : '') + (wide ? lowName : '余额') + ' ' + (snapshot ? balanceLabel : '…') + (stale ? '*' : '')),
         h('span', { className: 'dsh-clock-sep' }, '·'),
         h('span', { className: 'dsh-clock-usage' }, t('usage.label', '今日已用') + ' ' + (snapshot ? usageLabel : '…')),
       )
@@ -476,7 +512,7 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'dsh-clock-alert', role: 'status', 'aria-live': 'polite' },
             wide
-              ? '余额低于 ' + moneyPrefix(balance && balance.currency) + threshold + '，请及时充值'
+              ? lowName + '低于 ' + moneyPrefix(balance && balance.currency) + threshold + '，请及时充值'
               : '余额低',
           )
         : null
