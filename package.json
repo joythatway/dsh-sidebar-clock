@@ -1,0 +1,48 @@
+{
+  "name": "@local/sidebar-clock",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Sidebar clock with DeepSeek balance, observed daily usage, peak/off-peak status and a low-balance warning.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joythatway/dsh-sidebar-clock.git"
+  },
+  "homepage": "https://github.com/joythatway/dsh-sidebar-clock#readme",
+  "bugs": {
+    "url": "https://github.com/joythatway/dsh-sidebar-clock/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "ledger.js",
+    "schedule/window.js",
+    "schedule/holidays.js",
+    "cordis.patch.yml",
+    "CHANGELOG.md",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node test/ledger-test.mjs"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-locale"]
+    }
+  }
+}

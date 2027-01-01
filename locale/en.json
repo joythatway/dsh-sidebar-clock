@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sidebar Clock · Balance & Peak",
+    "description": "Shows the time, DeepSeek balance, observed daily usage and peak/off-peak status at the foot of the left sidebar, with a low-balance warning below ¥5."
+  }
+}

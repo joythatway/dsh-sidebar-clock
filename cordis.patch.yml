@@ -1,0 +1,3 @@
+- insert:
+    - id: sidebar-clock
+      name: '@local/sidebar-clock'
