@@ -87,33 +87,43 @@ window.__ModuleLoader__.load({
       return code === 'CNY' ? '¥' : code + ' '
     }
 
-    function exactMoney(value) {
+    function formatDshMoney(value, currency) {
       const amount = Number(value)
       if (!Number.isFinite(amount)) return null
-      let text = amount.toFixed(8).replace(/0+$/, '').replace(/\.$/, '')
-      const dot = text.indexOf('.')
-      if (dot < 0) text += '.00'
-      else if (text.length - dot - 1 < 2) text += '0'.repeat(2 - (text.length - dot - 1))
-      return text
+      const symbol = String(currency || 'CNY').toUpperCase() === 'CNY' ? '¥' : '$'
+      const formatCents = (number, roundUp) => {
+        const units = Math.round(Math.abs(number) * 100000000)
+        const cents = Math.floor((units + (roundUp ? 500000 : 0)) / 1000000)
+        const whole = Math.floor(cents / 100)
+        const fraction = String(cents % 100).padStart(2, '0')
+        return whole.toLocaleString() + '.' + fraction
+      }
+      if (amount === 0) return symbol + '0.00'
+      if (amount < 0) {
+        const abs = Math.abs(amount)
+        return '-' + symbol + (abs < 0.01 ? '0.01' : formatCents(abs, true))
+      }
+      if (amount < 0.01) return '<' + symbol + '0.01'
+      return symbol + formatCents(amount, false)
     }
 
     function balanceText(balance) {
       if (!balance || balance.amount === null || balance.amount === undefined) return '—'
-      const amount = exactMoney(balance.amount)
-      return amount === null ? '—' : moneyPrefix(balance.currency) + amount
+      return (balance.display && balance.display.amount) || formatDshMoney(balance.amount, balance.currency) || '—'
     }
 
-    function walletPart(name, value, currency) {
-      const amount = exactMoney(value)
-      return amount === null ? null : name + ' ' + moneyPrefix(currency) + amount
+    function walletPart(name, display, value, currency) {
+      const text = display || formatDshMoney(value, currency)
+      return text ? name + ' ' + text : null
     }
 
     function balanceBreakdown(balance) {
       if (!balance) return ''
+      const display = balance.display || {}
       return [
-        walletPart('充值余额', balance.recharge, balance.currency),
-        walletPart('赠金', balance.bonus, balance.currency),
-        walletPart('合计', balance.total, balance.currency),
+        walletPart('充值余额', display.recharge, balance.recharge, balance.currency),
+        walletPart('赠金', display.bonus, balance.bonus, balance.currency),
+        walletPart('合计', display.total, balance.total, balance.currency),
       ].filter(Boolean).join('；')
     }
 

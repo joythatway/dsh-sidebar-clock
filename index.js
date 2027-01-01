@@ -12,7 +12,7 @@ import {
   createLedger, importLegacyLedger, observeBalance, todaySummary,
 } from './ledger.js'
 import {
-  parseAccountBalance, parseApiKeyBalance, primaryBalance,
+  formatBalance, parseAccountBalance, parseApiKeyBalance, primaryBalance,
 } from './balance.js'
 
 // Locally, when both plugins are installed from this workspace, the schedule
@@ -310,6 +310,12 @@ export function apply(ctx) {
         updatedAt: lastSuccess ? new Date(lastSuccess.at).toISOString() : null,
         stale: Boolean(lastSuccess && lastError),
         error: lastError,
+        display: lastSuccess ? {
+          amount: formatBalance(lastSuccess.amount, lastSuccess.currency),
+          total: formatBalance(lastSuccess.total, lastSuccess.currency),
+          recharge: formatBalance(lastSuccess.recharge, lastSuccess.currency),
+          bonus: formatBalance(lastSuccess.bonus, lastSuccess.currency),
+        } : null,
       },
       usage,
       lowBalance: Boolean(lastSuccess && lastSuccess.amount < LOW_BALANCE),

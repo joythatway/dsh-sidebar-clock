@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  money, parseApiKeyBalance, parseAccountBalance, primaryBalance,
+  formatBalance, money, parseApiKeyBalance, parseAccountBalance, primaryBalance,
 } from '../balance.js'
 
 let parsed = parseApiKeyBalance({
@@ -47,5 +47,16 @@ assert.deepEqual(primaryBalance(bonusOnly), { amount: 0, basis: 'recharge' })
 
 assert.equal(money('9.715040'), 9.71504)
 assert.equal(parseAccountBalance({ status: 'signed-out' }).ok, false)
+
+assert.equal(formatBalance(9.71504016), '¥9.71')
+assert.equal(formatBalance(9.69631952), '¥9.69')
+assert.equal(formatBalance(0), '¥0.00')
+assert.equal(formatBalance(0.009), '<¥0.01')
+assert.equal(formatBalance(0.01), '¥0.01')
+assert.equal(formatBalance(0.1), '¥0.10')
+assert.equal(formatBalance(1234.999), '¥1,234.99')
+assert.equal(formatBalance(-0.005), '-¥0.01')
+assert.equal(formatBalance(-1234.999), '-¥1,235.00')
+assert.equal(formatBalance(9.71504016, 'USD'), '$9.71')
 
 console.log('balance source tests passed')

@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2027-01-01
+
+### Fixed
+
+- Match DSH's balance formatting exactly: two decimals rounded down, thousands
+  separators, `¥0.00` for zero, and `<¥0.01` for a positive balance below one
+  cent. Version 1.1.1 incorrectly exposed all raw decimal places in the UI.
+- Keep full numeric precision internally for observation and warning logic;
+  only the displayed string follows DSH's two-decimal rule.
+
 ## [1.1.1] - 2027-01-01
 
 ### Fixed

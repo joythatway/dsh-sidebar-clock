@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Sidebar Clock · Balance & Peak",
-    "description": "Shows the time, DeepSeek top-up balance at full precision, observed daily usage and peak/off-peak status at the foot of the left sidebar, with a low-balance warning below ¥5."
+    "description": "Shows the time, DeepSeek top-up balance in the same format as DSH settings, observed daily usage and peak/off-peak status at the foot of the left sidebar, with a low-balance warning below ¥5."
   }
 }

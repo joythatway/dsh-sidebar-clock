@@ -87,3 +87,38 @@ export function primaryBalance(result) {
   }
   return { amount: result ? result.total : null, basis: 'total' }
 }
+
+function truncateToCents(value) {
+  const units = Math.round(Math.abs(Number(value)) * SCALE)
+  const cents = Math.floor(units / 1000000)
+  const whole = Math.floor(cents / 100)
+  const fraction = String(cents % 100).padStart(2, '0')
+  return whole.toLocaleString() + '.' + fraction
+}
+
+function roundHalfUpToCents(value) {
+  const units = Math.round(Math.abs(Number(value)) * SCALE)
+  const cents = Math.floor((units + 500000) / 1000000)
+  const whole = Math.floor(cents / 100)
+  const fraction = String(cents % 100).padStart(2, '0')
+  return whole.toLocaleString() + '.' + fraction
+}
+
+/**
+ * Match DSH's own settings card formatting exactly:
+ *  0 -> ¥0.00, positive below 0.01 -> <¥0.01,
+ *  positive amounts -> two decimals rounded DOWN, with thousands separators.
+ */
+export function formatBalance(value, currency = 'CNY') {
+  if (value === null || value === undefined || value === '') return null
+  const n = Number(value)
+  if (!Number.isFinite(n)) return null
+  const symbol = String(currency || 'CNY').toUpperCase() === 'CNY' ? '¥' : '$'
+  if (n === 0) return symbol + '0.00'
+  if (n < 0) {
+    const abs = Math.abs(n)
+    return '-' + symbol + (abs < 0.01 ? '0.01' : roundHalfUpToCents(abs))
+  }
+  if (n < 0.01) return '<' + symbol + '0.01'
+  return symbol + truncateToCents(n)
+}
